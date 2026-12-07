@@ -102,7 +102,7 @@ h2{font-size:16px;margin:0 0 4px} .sub{font-size:13px;color:var(--mute);margin:0
     </div>
   </div></div>
 
-  <div class="panel">
+  <div class="panel" id="fpanel">
     <div class="filters">
       <div><label for="from" data-i18n="from">From</label><input type="date" id="from"></div>
       <div><label for="to" data-i18n="to">To</label><input type="date" id="to"></div>
@@ -134,7 +134,7 @@ const I18N = {
   impactTitle:'Your impact on each office', byOffice:'By office',
   impactSub:'Impact = how much the office average would change without your ratings. <b>Negative</b> means your ratings pull the office average down.',
   hOffice:'Office', hRating:'Rating', hYour:'Your rating', hOfficeAvg:'Office avg', hGap:'Gap', hShare:'Share of office ratings', hImpact:'Impact', hImpactTip:'Change in the office average if your ratings were removed', hRatings:'Ratings',
-  lowTitle:'Houses with low ratings', lowSub:'Stays rated 3 or below in the selected period. Only the house ID is shown.', hHouse:'House ID', hLowCnt:'Low ratings', hLowAvg:'Avg of low', hLast:'Latest', hIssuesShort:'Issues reported', lowNone:'No low-rated stays in this period. 🎉', closeLow:'Close', tapRow:'Tip: click a team member to see their low-rated houses.', lowMore:'Showing {n} of {t} houses.',
+  lowTitle:'Houses with low ratings', lowSub:'Stays rated 3 or below in the selected period. Only the house ID is shown.', hHouse:'House ID', hLowCnt:'Low ratings', hLowAvg:'Avg of low', hLast:'Latest', hIssuesShort:'Issues reported', lowNone:'No low-rated stays in this period. 🎉', lockTitle:'Enter passcode', lockSub:'This page is protected. Ask your DanCenter contact for the passcode.', unlock:'Open', wrong:'Wrong passcode.', wait:'Checking…', closeLow:'Close', kRatingTeam:'Average rating', tapRow:'Tip: click a team member to see their low-rated houses.', lowMore:'Showing {n} of {t} houses.',
   lowUnit:'low ratings',
   issuesTitle:'Cleaning issues', issuesSub:'What guests reported most often.', hIssue:'Issue', hCount:'Count', hShareIssues:'Share of issues',
   teamN:'{n} team members', clickSort:'Click a column to sort.', hMember:'Team member', hIssues:'Issues', more:'Show more ({n} remaining)',
@@ -152,7 +152,7 @@ const I18N = {
   impactTitle:'Din effekt på hvert kontor', byOffice:'Pr. kontor',
   impactSub:'Effekt = hvor meget kontorets gennemsnit ville ændre sig uden dine vurderinger. <b>Negativ</b> betyder, at dine vurderinger trækker kontorets gennemsnit ned.',
   hOffice:'Kontor', hRating:'Vurdering', hYour:'Din vurdering', hOfficeAvg:'Kontor gns.', hGap:'Forskel', hShare:'Andel af kontorets vurderinger', hImpact:'Effekt', hImpactTip:'Ændring i kontorets gennemsnit, hvis dine vurderinger blev fjernet', hRatings:'Vurderinger',
-  lowTitle:'Huse med lave vurderinger', lowSub:'Ophold vurderet 3 eller lavere i den valgte periode. Kun hus-ID vises.', hHouse:'Hus-ID', hLowCnt:'Lave vurd.', hLowAvg:'Gns. af lave', hLast:'Seneste', hIssuesShort:'Rapporterede problemer', lowNone:'Ingen lavt vurderede ophold i perioden. 🎉', closeLow:'Luk', tapRow:'Tip: klik på et teammedlem for at se huse med lave vurderinger.', lowMore:'Viser {n} af {t} huse.',
+  lowTitle:'Huse med lave vurderinger', lowSub:'Ophold vurderet 3 eller lavere i den valgte periode. Kun hus-ID vises.', hHouse:'Hus-ID', hLowCnt:'Lave vurd.', hLowAvg:'Gns. af lave', hLast:'Seneste', hIssuesShort:'Rapporterede problemer', lowNone:'Ingen lavt vurderede ophold i perioden. 🎉', lockTitle:'Indtast adgangskode', lockSub:'Siden er beskyttet. Spørg din kontakt hos DanCenter om adgangskoden.', unlock:'Åbn', wrong:'Forkert adgangskode.', wait:'Tjekker…', closeLow:'Luk', kRatingTeam:'Gennemsnitlig vurdering', tapRow:'Tip: klik på et teammedlem for at se huse med lave vurderinger.', lowMore:'Viser {n} af {t} huse.',
   lowUnit:'lave vurderinger',
   issuesTitle:'Rengøringsproblemer', issuesSub:'Hvad gæsterne oftest har rapporteret.', hIssue:'Problem', hCount:'Antal', hShareIssues:'Andel af problemer',
   teamN:'{n} teammedlemmer', clickSort:'Klik på en kolonne for at sortere.', hMember:'Teammedlem', hIssues:'Problemer', more:'Vis flere ({n} tilbage)',
@@ -233,7 +233,7 @@ function applyStatic(){
   for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
   $('#lEN').setAttribute('aria-pressed', lang==='en'); $('#lDA').setAttribute('aria-pressed', lang==='da');
-  if (DS.vendor) $('#upd').textContent = t('sub',{d:DS.vendor.dates.at(-1), u:DS.vendor.updated});
+  const R = DS.vendor||DS.team; if (R) $('#upd').textContent = t('sub',{d:R.dates.at(-1), u:R.updated});
 }
 function setLang(l){
   lang = l; try{ localStorage.setItem('lang', l); }catch(e){}
@@ -246,10 +246,10 @@ function setTab(x){
   $('#officeBox').hidden = x!=='team';
   $('#teamBox').hidden = x!=='team';
   sortKey = 'rating'; sortDir = -1; shown = 300; pick = null;
-  fillOffices(); render();
+  if (DS[x]){ $('#fpanel').hidden = false; fillOffices(); render(); } else lock(x);
 }
 function fillOffices(){
-  const ds = DS.team, cur = $('#office').value;
+  const ds = DS.team; if (!ds) return; const cur = $('#office').value;
   $('#office').innerHTML = `<option value="">${esc(t('allOffices'))}</option>` + ds.offices.map(o => `<option>${esc(o)}</option>`).join('');
   if (ds.offices.includes(cur)) $('#office').value = cur;
 }
@@ -259,7 +259,7 @@ function fillVendors(){
   $('#whoList').innerHTML = [...seen].map(i=>ds.names[i]).sort((a,b)=>a.localeCompare(b,'da')).map(n=>`<option value="${esc(n)}">`).join('');
 }
 function presets(){
-  const max = DS.vendor.dates.at(-1), min = DS.vendor.dates[0];
+  const R = DS.vendor||DS.team, max = R.dates.at(-1), min = R.dates[0];
   const mStart = max.slice(0,8)+'01', pm = addDays(mStart,-1);
   return [[t('p7'),addDays(max,-6),max],[t('p30'),addDays(max,-29),max],[t('pMonth'),mStart,max],
           [t('pLast'),pm.slice(0,8)+'01',pm],[t('pAll'),min,max]];
@@ -269,6 +269,7 @@ function drawChips(){
   $('#chips').innerHTML = presets().map((p,i)=>`<button class="chip" data-i="${i}" aria-pressed="${p[1]===f&&p[2]===to}">${esc(p[0])}</button>`).join('');
 }
 function render(){
+  if (!DS[tab]) return lock(tab);
   writeHash(); drawChips();
   if (tab==='vendor'){ fillVendors(); renderVendor(); } else renderTeam();
 }
@@ -346,7 +347,8 @@ function renderVendor(){
 function renderTeam(){
   const ds = DS.team, out = $('#out');
   const oi = $('#office').value ? ds.offices.indexOf($('#office').value) : -1, q = $('#q').value.trim().toLowerCase();
-  const list = [...aggregate(ds,$('#from').value,$('#to').value,oi).values()].map(a=>{
+  const agg = [...aggregate(ds,$('#from').value,$('#to').value,oi).values()];
+  const list = agg.map(a=>{
     const ti = totalIssues(a.iss);
     const r = {o:a.o, n:a.n, office:ds.offices[a.o], name:ds.names[a.n], rating:avg(a.rsum,a.rcnt), rcnt:a.rcnt, ti};
     a.iss.slice(1).forEach((v,i)=>r['i'+i]=ti?v/ti:0); return r;
@@ -358,9 +360,24 @@ function renderTeam(){
   const head = SORTCOL('office',esc(t('hOffice')),1)+SORTCOL('name',esc(t('hMember')),1)+SORTCOL('rating',esc(t('hRating')))+SORTCOL('rcnt',esc(t('hRatings')))+SORTCOL('ti',esc(t('hIssues')))+short.slice(1).map((l,i)=>SORTCOL('i'+i,esc(l)+' %')).join('');
   const body = list.slice(0,shown).map(r=>`<tr class="pick" data-o="${r.o}" data-n="${r.n}" style="cursor:pointer"><td>${esc(r.office)}</td><td class="l">${esc(r.name)}</td><td>${badge(r.rating)}</td><td>${r.rcnt}</td><td>${r.ti}</td>${
     short.slice(1).map((_,i)=>`<td class="${r['i'+i]?'':'muted'}">${pct(r['i'+i])}</td>`).join('')}</tr>`).join('');
-  let sel = pick && list.find(r=>r.o===pick.o && r.n===pick.n);
-  if (!sel && list.length===1) sel = list[0];
-  const lowHtml = (sel && ds.low) ? lowPanel(ds, sel.n, null, $('#from').value, $('#to').value, sel.o, sel.name+' · '+sel.office) : '';
+  let selN = (pick && list.some(r=>r.n===pick.n)) ? pick.n : null;
+  if (selN==null && !pick && new Set(list.map(r=>r.n)).size===1) selN = list[0].n;
+  let memberHtml = '';
+  if (selN!=null){
+    const mine = agg.filter(a=>a.n===selN && a.rcnt>0).sort((a,b)=>ds.offices[a.o].localeCompare(ds.offices[b.o],'da'));
+    const tot = {rsum:0,rcnt:0,iss:new Array(13).fill(0)};
+    for (const a of mine){ tot.rsum+=a.rsum; tot.rcnt+=a.rcnt; a.iss.forEach((v,i)=>tot.iss[i]+=v); }
+    const ti = totalIssues(tot.iss);
+    const offRows = mine.length>1 ? `<div class="panel"><h2>${esc(t('byOffice'))}</h2><div class="scroll"><table><thead><tr><th class="l">${esc(t('hOffice'))}</th><th>${esc(t('hRating'))}</th><th>${esc(t('hRatings'))}</th></tr></thead><tbody>${mine.map(a=>`<tr><td>${esc(ds.offices[a.o])}</td><td>${badge(avg(a.rsum,a.rcnt))}</td><td>${a.rcnt}</td></tr>`).join('')}</tbody></table></div></div>` : '';
+    memberHtml = `<div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(ds.names[selN])}${mine.length===1?' · '+esc(ds.offices[mine[0].o]):''}</h2><a href="#" id="closeLow">${esc(t('closeLow'))}</a></div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">${esc(t('kRatingTeam'))}</div><div class="v">${badge(avg(tot.rsum,tot.rcnt))}</div><div class="s">&nbsp;</div></div>
+        <div class="kpi"><div class="l">${esc(t('kRatings'))}</div><div class="v">${tot.rcnt}</div><div class="s">${esc(t(mine.length>1?'inOffices':'inOffice1',{n:mine.length}))}</div></div>
+        <div class="kpi"><div class="l">${esc(t('kIssues'))}</div><div class="v">${ti}</div><div class="s">${esc(t('perRating',{x:fmtN(tot.rcnt?ti/tot.rcnt:0,1)}))}</div></div>
+        <div class="kpi"><div class="l">${esc(t('kNoIssues'))}</div><div class="v">${tot.iss[0]}</div><div class="s">${esc(t('ofRatings',{p:pct(tot.rcnt?tot.iss[0]/tot.rcnt:0)}))}</div></div>
+      </div>${offRows}` + (ds.low ? lowPanel(ds, selN, null, $('#from').value, $('#to').value, oi, '') : '');
+  }
+  const lowHtml = memberHtml;
   out.innerHTML = lowHtml + `<div class="panel"><h2>${esc(t('teamN',{n:list.length}))}</h2><p class="sub">${esc(t('clickSort'))} ${ds.low?esc(t('tapRow')):''}</p><div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${
     list.length>shown?`<button class="chip more" id="more">${esc(t('more',{n:list.length-shown}))}</button>`:''}</div>`;
 }
@@ -373,32 +390,74 @@ document.addEventListener('click', e => {
   const c = e.target.closest('.chip[data-i]');
   if (c){ const p = presets()[+c.dataset.i]; $('#from').value=p[1]; $('#to').value=p[2]; shown=300; return render(); }
   if (e.target.id==='more'){ shown += 300; return render(); }
-  if (e.target.id==='closeLow'){ e.preventDefault(); pick=null; return render(); }
-  const pr = e.target.closest('tr.pick'); if (pr){ pick={o:+pr.dataset.o,n:+pr.dataset.n}; render(); return window.scrollTo({top:0,behavior:'smooth'}); }
+  if (e.target.id==='closeLow'){ e.preventDefault(); pick={n:-1}; return render(); }
+  const pr = e.target.closest('tr.pick'); if (pr){ pick={n:+pr.dataset.n}; render(); return window.scrollTo({top:0,behavior:'smooth'}); }
   const h = e.target.closest('th[data-k]');
   if (h){ const k=h.dataset.k; if (sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=(k==='office'||k==='name')?1:-1; } render(); }
 });
 for (const id of ['from','to','office','who','q']) $('#'+id).addEventListener('input', () => { shown=300; render(); });
 
-/* ---------- init ---------- */
-(async function(){
-  const h = readHash();
-  let saved = null; try{ saved = localStorage.getItem('lang'); }catch(e){}
-  lang = ['en','da'].includes(h.lang) ? h.lang : ['en','da'].includes(saved) ? saved : ((navigator.language||'').toLowerCase().startsWith('da') ? 'da' : 'en');
-  applyStatic();
-  try{
-    const [v,tm] = await Promise.all(['vendors','teams'].map(f => fetch(`${f}.json`,{cache:'no-cache'}).then(r=>{ if(!r.ok) throw 0; return r.json(); })));
-    DS = {vendor:v, team:tm};
-  }catch(e){
-    $('#out').innerHTML = `<div class="panel empty">${esc(t('err'))}</div>`; $('#upd').textContent=''; return;
+/* ---------- passcode (data files are AES-GCM encrypted; decrypted here in the browser) ---------- */
+const ENC = {}, H0 = readHash();
+const normCode = c => c.replace(/[\s-]/g,'').toUpperCase();
+async function decryptKind(kind, code){
+  if (!ENC[kind]){
+    const r = await fetch(`${kind}s.enc`,{cache:'no-cache'});
+    if (!r.ok) throw new Error('net');
+    ENC[kind] = new Uint8Array(await r.arrayBuffer());
   }
-  const p = presets()[1];
-  $('#from').value = h.from || p[1]; $('#to').value = h.to || p[2];
-  $('#from').min = $('#to').min = DS.vendor.dates[0]; $('#from').max = $('#to').max = DS.vendor.dates.at(-1);
+  const b = ENC[kind], salt = b.slice(0,16), iv = b.slice(16,28), ct = b.slice(28);
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(normCode(code)), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:300000, hash:'SHA-256'}, km, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv}, key, ct);
+  const text = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  return JSON.parse(text);
+}
+let inited = false;
+function initOnce(){
+  if (inited) return; inited = true;
+  const R = DS.vendor||DS.team, p = presets()[1];
+  $('#from').value = H0.from || p[1]; $('#to').value = H0.to || p[2];
+  $('#from').min = $('#to').min = R.dates[0]; $('#from').max = $('#to').max = R.dates.at(-1);
+  if (H0.vendor) $('#who').value = H0.vendor;
+}
+async function tryUnlock(kind, code, silent){
+  try{
+    DS[kind] = await decryptKind(kind, code);
+  }catch(e){
+    if (e.message==='net'){ $('#out').innerHTML = `<div class="panel empty">${esc(t('err'))}</div>`; return false; }
+    if (silent){ try{ localStorage.removeItem('pc'); }catch(_){} }
+    return false;
+  }
+  try{ localStorage.setItem('pc', code); }catch(_){}
+  initOnce(); applyStatic();
+  if (kind==='team' && H0.office){ fillOffices(); $('#office').value = H0.office; }
+  if (tab===kind){ $('#fpanel').hidden = false; fillOffices(); render(); }
+  return true;
+}
+async function lock(kind){
+  $('#fpanel').hidden = true;
+  let saved = null; try{ saved = localStorage.getItem('pc'); }catch(_){}
+  if (saved && await tryUnlock(kind, saved, true)) return;
+  if (tab!==kind) return;
+  $('#out').innerHTML = `<div class="panel"><h2>${esc(t('lockTitle'))}</h2><p class="sub">${esc(t('lockSub'))}</p>
+    <form id="lockForm"><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="pc" type="password" autocomplete="current-password" style="flex:1;min-width:200px">
+    <button class="chip" type="submit" style="min-height:38px;padding:0 20px;font-weight:600">${esc(t('unlock'))}</button></div>
+    <p class="sub" id="lockMsg" style="margin:10px 0 0"></p></form></div>`;
+  $('#lockForm').onsubmit = async e => {
+    e.preventDefault(); const v = $('#pc').value.trim(); if (!v) return;
+    $('#lockMsg').textContent = t('wait');
+    if (!await tryUnlock(kind, v)){ if ($('#lockMsg')){ $('#lockMsg').textContent = t('wrong'); $('#pc').select(); } }
+  };
+  $('#pc').focus();
+}
+
+/* ---------- init ---------- */
+(function(){
+  let saved = null; try{ saved = localStorage.getItem('lang'); }catch(e){}
+  lang = ['en','da'].includes(H0.lang) ? H0.lang : ['en','da'].includes(saved) ? saved : ((navigator.language||'').toLowerCase().startsWith('da') ? 'da' : 'en');
   applyStatic();
-  if (h.vendor) $('#who').value = h.vendor;
-  fillOffices(); if (h.office) $('#office').value = h.office;
-  setTab(h.tab==='team' ? 'team' : 'vendor');
+  setTab(H0.tab==='team' ? 'team' : 'vendor');
 })();
 </script>
 </body>
