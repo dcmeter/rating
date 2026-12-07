@@ -134,7 +134,7 @@ const I18N = {
   impactTitle:'Your impact on each office', byOffice:'By office',
   impactSub:'Impact = how much the office average would change without your ratings. <b>Negative</b> means your ratings pull the office average down.',
   hOffice:'Office', hRating:'Rating', hYour:'Your rating', hOfficeAvg:'Office avg', hGap:'Gap', hShare:'Share of office ratings', hImpact:'Impact', hImpactTip:'Change in the office average if your ratings were removed', hRatings:'Ratings',
-  lowTitle:'Houses with low ratings', lowSub:'Stays rated 3 or below in the selected period. Only the house ID is shown.', hHouse:'House ID', hLowCnt:'Low ratings', hLowAvg:'Avg of low', hLast:'Latest', hIssuesShort:'Issues reported', lowNone:'No low-rated stays in this period. 🎉', lowMore:'Showing {n} of {t} houses.',
+  lowTitle:'Houses with low ratings', lowSub:'Stays rated 3 or below in the selected period. Only the house ID is shown.', hHouse:'House ID', hLowCnt:'Low ratings', hLowAvg:'Avg of low', hLast:'Latest', hIssuesShort:'Issues reported', lowNone:'No low-rated stays in this period. 🎉', closeLow:'Close', tapRow:'Tip: click a team member to see their low-rated houses.', lowMore:'Showing {n} of {t} houses.',
   lowUnit:'low ratings',
   issuesTitle:'Cleaning issues', issuesSub:'What guests reported most often.', hIssue:'Issue', hCount:'Count', hShareIssues:'Share of issues',
   teamN:'{n} team members', clickSort:'Click a column to sort.', hMember:'Team member', hIssues:'Issues', more:'Show more ({n} remaining)',
@@ -152,7 +152,7 @@ const I18N = {
   impactTitle:'Din effekt på hvert kontor', byOffice:'Pr. kontor',
   impactSub:'Effekt = hvor meget kontorets gennemsnit ville ændre sig uden dine vurderinger. <b>Negativ</b> betyder, at dine vurderinger trækker kontorets gennemsnit ned.',
   hOffice:'Kontor', hRating:'Vurdering', hYour:'Din vurdering', hOfficeAvg:'Kontor gns.', hGap:'Forskel', hShare:'Andel af kontorets vurderinger', hImpact:'Effekt', hImpactTip:'Ændring i kontorets gennemsnit, hvis dine vurderinger blev fjernet', hRatings:'Vurderinger',
-  lowTitle:'Huse med lave vurderinger', lowSub:'Ophold vurderet 3 eller lavere i den valgte periode. Kun hus-ID vises.', hHouse:'Hus-ID', hLowCnt:'Lave vurd.', hLowAvg:'Gns. af lave', hLast:'Seneste', hIssuesShort:'Rapporterede problemer', lowNone:'Ingen lavt vurderede ophold i perioden. 🎉', lowMore:'Viser {n} af {t} huse.',
+  lowTitle:'Huse med lave vurderinger', lowSub:'Ophold vurderet 3 eller lavere i den valgte periode. Kun hus-ID vises.', hHouse:'Hus-ID', hLowCnt:'Lave vurd.', hLowAvg:'Gns. af lave', hLast:'Seneste', hIssuesShort:'Rapporterede problemer', lowNone:'Ingen lavt vurderede ophold i perioden. 🎉', closeLow:'Luk', tapRow:'Tip: klik på et teammedlem for at se huse med lave vurderinger.', lowMore:'Viser {n} af {t} huse.',
   lowUnit:'lave vurderinger',
   issuesTitle:'Rengøringsproblemer', issuesSub:'Hvad gæsterne oftest har rapporteret.', hIssue:'Problem', hCount:'Antal', hShareIssues:'Andel af problemer',
   teamN:'{n} teammedlemmer', clickSort:'Klik på en kolonne for at sortere.', hMember:'Teammedlem', hIssues:'Problemer', more:'Vis flere ({n} tilbage)',
@@ -166,6 +166,7 @@ let lang = 'en';
 const t = (k,v) => { let s = I18N[lang][k] ?? I18N.en[k] ?? k; if (v) for (const [a,b] of Object.entries(v)) s = s.split('{'+a+'}').join(b); return s; };
 const fmtN = (x,d=2) => { const s = x.toFixed(d); return lang==='da' ? s.replace('.',',') : s; };
 
+let pick = null;
 let DS = {}, tab = 'vendor', sortKey = 'rating', sortDir = -1, shown = 300;
 
 /* ---------- helpers ---------- */
@@ -244,7 +245,7 @@ function setTab(x){
   $('#vendorBox').hidden = x!=='vendor';
   $('#officeBox').hidden = x!=='team';
   $('#teamBox').hidden = x!=='team';
-  sortKey = 'rating'; sortDir = -1; shown = 300;
+  sortKey = 'rating'; sortDir = -1; shown = 300; pick = null;
   fillOffices(); render();
 }
 function fillOffices(){
@@ -273,12 +274,13 @@ function render(){
 }
 
 /* ---------- vendor view ---------- */
-function lowHouses(ds, ni, allow, from, to){
+function lowHouses(ds, ni, allow, from, to, oi){
   const m = new Map();
   for (const r of ds.low||[]){
     if (r[2]!==ni) continue;
     const d = ds.dates[r[0]]; if (d<from||d>to) continue;
     if (allow && !allow.includes(r[1])) continue;
+    if (oi!=null && oi>=0 && r[1]!==oi) continue;
     const k = r[1]+'|'+r[3];
     let h = m.get(k); if (!h){ h={o:r[1],id:r[3],c:0,s:0,last:'',iss:new Array(13).fill(0)}; m.set(k,h); }
     h.c++; h.s+=r[4]; if (d>h.last) h.last=d;
@@ -286,13 +288,13 @@ function lowHouses(ds, ni, allow, from, to){
   }
   return [...m.values()].sort((a,b)=> b.c-a.c || a.s/a.c-b.s/b.c || b.last.localeCompare(a.last));
 }
-function lowPanel(ds, ni, allow, from, to){
-  const L = lowHouses(ds, ni, allow, from, to), CAP = 1000, short = I18N[lang].short, unit = esc(t('lowUnit'));
+function lowPanel(ds, ni, allow, from, to, oi, who){
+  const L = lowHouses(ds, ni, allow, from, to, oi), CAP = 1000, short = I18N[lang].short, unit = esc(t('lowUnit'));
   const body = L.slice(0,CAP).map(h=>{
     const is = h.iss.map((c,i)=>({c,i})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c).slice(0,3).map(x=>short[x.i]+(x.c>1?' ×'+x.c:'')).join(', ');
     return `<tr><td class="l"><b>${esc(h.id)}</b></td><td class="l">${esc(ds.offices[h.o])}</td><td data-l="${unit}">${h.c}</td><td>${badge(h.s/h.c)}</td><td>${esc(h.last)}</td><td class="l">${esc(is||'–')}</td></tr>`;
   }).join('');
-  return `<div class="panel"><h2>${esc(t('lowTitle'))}</h2><p class="sub">${esc(t('lowSub'))}</p>`+
+  return `<div class="panel"><h2>${esc(t('lowTitle'))}${who?` – ${esc(who)}`:''}</h2><p class="sub">${esc(t('lowSub'))}${who?` <a href="#" id="closeLow">${esc(t('closeLow'))}</a>`:''}</p>`+
     (L.length ? `<div class="scroll"><table class="low"><thead><tr><th class="l">${esc(t('hHouse'))}</th><th class="l">${esc(t('hOffice'))}</th><th>${esc(t('hLowCnt'))}</th><th>${esc(t('hLowAvg'))}</th><th>${esc(t('hLast'))}</th><th class="l">${esc(t('hIssuesShort'))}</th></tr></thead><tbody>${body}</tbody></table></div>`+
       (L.length>CAP?`<p class="sub" style="margin-top:8px">${esc(t('lowMore',{n:CAP,t:L.length}))}</p>`:'') : `<p class="sub">${esc(t('lowNone'))}</p>`) + `</div>`;
 }
@@ -346,7 +348,7 @@ function renderTeam(){
   const oi = $('#office').value ? ds.offices.indexOf($('#office').value) : -1, q = $('#q').value.trim().toLowerCase();
   const list = [...aggregate(ds,$('#from').value,$('#to').value,oi).values()].map(a=>{
     const ti = totalIssues(a.iss);
-    const r = {office:ds.offices[a.o], name:ds.names[a.n], rating:avg(a.rsum,a.rcnt), rcnt:a.rcnt, ti};
+    const r = {o:a.o, n:a.n, office:ds.offices[a.o], name:ds.names[a.n], rating:avg(a.rsum,a.rcnt), rcnt:a.rcnt, ti};
     a.iss.slice(1).forEach((v,i)=>r['i'+i]=ti?v/ti:0); return r;
   }).filter(r=>r.rcnt>0 && (!q || r.name.toLowerCase().includes(q)));
   const get = r => r[sortKey]==null ? -Infinity : r[sortKey];
@@ -354,9 +356,12 @@ function renderTeam(){
   if (!list.length){ out.innerHTML = `<div class="panel empty">${esc(t('none'))}</div>`; return; }
   const short = I18N[lang].short;
   const head = SORTCOL('office',esc(t('hOffice')),1)+SORTCOL('name',esc(t('hMember')),1)+SORTCOL('rating',esc(t('hRating')))+SORTCOL('rcnt',esc(t('hRatings')))+SORTCOL('ti',esc(t('hIssues')))+short.slice(1).map((l,i)=>SORTCOL('i'+i,esc(l)+' %')).join('');
-  const body = list.slice(0,shown).map(r=>`<tr><td>${esc(r.office)}</td><td class="l">${esc(r.name)}</td><td>${badge(r.rating)}</td><td>${r.rcnt}</td><td>${r.ti}</td>${
+  const body = list.slice(0,shown).map(r=>`<tr class="pick" data-o="${r.o}" data-n="${r.n}" style="cursor:pointer"><td>${esc(r.office)}</td><td class="l">${esc(r.name)}</td><td>${badge(r.rating)}</td><td>${r.rcnt}</td><td>${r.ti}</td>${
     short.slice(1).map((_,i)=>`<td class="${r['i'+i]?'':'muted'}">${pct(r['i'+i])}</td>`).join('')}</tr>`).join('');
-  out.innerHTML = `<div class="panel"><h2>${esc(t('teamN',{n:list.length}))}</h2><p class="sub">${esc(t('clickSort'))}</p><div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${
+  let sel = pick && list.find(r=>r.o===pick.o && r.n===pick.n);
+  if (!sel && list.length===1) sel = list[0];
+  const lowHtml = (sel && ds.low) ? lowPanel(ds, sel.n, null, $('#from').value, $('#to').value, sel.o, sel.name+' · '+sel.office) : '';
+  out.innerHTML = lowHtml + `<div class="panel"><h2>${esc(t('teamN',{n:list.length}))}</h2><p class="sub">${esc(t('clickSort'))} ${ds.low?esc(t('tapRow')):''}</p><div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${
     list.length>shown?`<button class="chip more" id="more">${esc(t('more',{n:list.length-shown}))}</button>`:''}</div>`;
 }
 
@@ -368,6 +373,8 @@ document.addEventListener('click', e => {
   const c = e.target.closest('.chip[data-i]');
   if (c){ const p = presets()[+c.dataset.i]; $('#from').value=p[1]; $('#to').value=p[2]; shown=300; return render(); }
   if (e.target.id==='more'){ shown += 300; return render(); }
+  if (e.target.id==='closeLow'){ e.preventDefault(); pick=null; return render(); }
+  const pr = e.target.closest('tr.pick'); if (pr){ pick={o:+pr.dataset.o,n:+pr.dataset.n}; render(); return window.scrollTo({top:0,behavior:'smooth'}); }
   const h = e.target.closest('th[data-k]');
   if (h){ const k=h.dataset.k; if (sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=(k==='office'||k==='name')?1:-1; } render(); }
 });
